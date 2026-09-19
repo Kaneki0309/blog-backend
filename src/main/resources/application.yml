@@ -1,0 +1,50 @@
+server:
+  port: 8080
+
+spring:
+  profiles:
+    active: local
+  application:
+    name: blog-backend
+  datasource:
+    # 连接本地 MySQL 的 blog_db 库（先建好这个库，见 README）
+    url: jdbc:mysql://localhost:3306/blog_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  redis:
+    host: localhost
+    port: 6379
+    database: 0
+    # 没给 Redis 设密码就留空/注释掉；设了就填
+    # password:
+
+# 开发阶段打开 debug 日志，方便观察请求与 Bean 加载
+logging:
+  level:
+    com.example.blog: debug
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  configuration:
+    # 开发阶段打印每条 SQL，方便你看懂“一个 CRUD 背后到底执行了什么”
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto          # 主键自增（数据库表里 id 设成 AUTO_INCREMENT）
+
+# JWT 配置（W4 登录鉴权用）
+jwt:
+  secret: ${JWT_SECRET:}     # 签名密钥，真值不入库；见本地 application-local.yml
+  expire-minutes: 60         # token 有效期（分钟）
+
+# Knife4j 接口文档配置（W6-T1）
+knife4j:
+  enable: true               # 开启文档（生产环境可设 false）
+  setting:
+    language: zh_cn          # 中文界面
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html   # 原生 swagger-ui 路径（备用）
+  api-docs:
+    path: /v3/api-docs       # OpenAPI JSON 接口路径（Knife4j 前端会调它）

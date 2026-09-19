@@ -1,0 +1,23 @@
+# 生产环境配置
+# 激活方式：java -jar blog-backend.jar --spring.profiles.active=prod
+# Spring 会先用 application.yml 作基础，再用本文件覆盖以下键。
+
+knife4j:
+  enable: false          # 关闭 Knife4j 增强功能（文档密码/离线文档等）
+springdoc:
+  api-docs:
+    enabled: false       # 生产环境彻底关闭 /v3/api-docs 接口 JSON，防止接口结构泄露到公网
+  swagger-ui:
+    enabled: false       # 关闭 /swagger-ui.html
+spring:
+  web:
+    resources:
+      add-mappings: false   # 关闭静态资源映射（含 Knife4j 的 /doc.html 静态页）；纯 API 项目无静态资源需求
+  autoconfigure:
+    exclude:
+      # 生产环境不注册 Knife4j 的文档自动配置
+      - com.github.xiaoymin.knife4j.spring.configuration.Knife4jAutoConfiguration
+
+logging:
+  level:
+    com.example.blog: warn   # 生产环境降低日志级别，减少噪音

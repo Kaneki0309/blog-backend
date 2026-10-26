@@ -30,6 +30,16 @@ public class RedisUtil {
         redisTemplate.opsForValue().set(key, value);
     }
 
+    public boolean setIfAbsent(String key, String value, long timeout, TimeUnit unit) {
+        return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfAbsent(key, value, timeout, unit));
+    }
+
+    public long increment(String key) {
+        Long v = redisTemplate.opsForValue().increment(key);
+        return v == null ? 0L : v;
+    }
+
+
     /** 写入字符串，并指定过期时间（最常用：缓存都带 TTL） */
     public void set(String key, String value, long timeout, TimeUnit unit) {
         redisTemplate.opsForValue().set(key, value, timeout, unit);

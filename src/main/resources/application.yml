@@ -23,6 +23,7 @@ spring:
 logging:
   level:
     com.example.blog: debug
+    org.springframework.transaction: debug
 
 # MyBatis-Plus 配置
 mybatis-plus:

@@ -1,11 +1,15 @@
 package com.example.blog.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.blog.entity.Article;
+import com.example.blog.entity.ArticleLike;
 import com.example.blog.entity.ArticleTag;
 import com.example.blog.exception.BizException;
+import com.example.blog.mapper.ArticleLikeMapper;
 import com.example.blog.mapper.ArticleMapper;
 import com.example.blog.mapper.ArticleTagMapper;
 import com.example.blog.service.ArticleService;
@@ -22,7 +26,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
@@ -33,11 +36,15 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     private static final Long NULL_MARK_ID = -1L;
     private final RedisUtil redisUtil;
     private final ArticleTagMapper articleTagMapper;
+    private final ArticleLikeMapper articleLikeMapper;
 
     @Autowired
-    public ArticleServiceImpl(RedisUtil redisUtil, ArticleTagMapper articleTagMapper) {
+    public ArticleServiceImpl(RedisUtil redisUtil,
+                              ArticleTagMapper articleTagMapper,
+                              ArticleLikeMapper articleLikeMapper) {
         this.redisUtil = redisUtil;
         this.articleTagMapper = articleTagMapper;
+        this.articleLikeMapper = articleLikeMapper;
     }
     private  void evictAfterCommit(Runnable task){
         Runnable safe = () -> {
@@ -258,8 +265,61 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         }
         removeById(id);
         articleTagMapper.delete(new QueryWrapper<ArticleTag>().eq("article_id", id));
-        evictAfterCommit(() -> { redisUtil.increment("article:list:ver");     // 删后让列表缓存失效
+        evictAfterCommit(() -> {
+            redisUtil.increment("article:list:ver");
             redisUtil.delete("article:detail:" + id);
-        });   // 让该文章详情缓存失效
+        });
     }
+    @Override
+    @Transactional
+    public void like(Long articleId, Long userId) {
+        boolean exists = getBaseMapper().exists(new LambdaQueryWrapper<Article>()
+                .eq(Article::getId, articleId));
+        if (!exists) {
+            throw new BizException(404, "文章不存在");
+        }
+
+        if (articleLikeMapper.insertIgnore(articleId, userId) == 0) {
+            return;
+        }
+
+        update(new LambdaUpdateWrapper<Article>()
+                .eq(Article::getId, articleId)
+                .setSql("like_count = like_count + 1"));
+
+        evictAfterCommit(() -> {
+            redisUtil.delete("article:detail:" + articleId);
+            redisUtil.increment("article:list:ver");
+        });
+    }
+
+    @Override
+    @Transactional
+    public void unlike(Long articleId, Long userId) {
+        int rows = articleLikeMapper.delete(new LambdaQueryWrapper<ArticleLike>()
+                .eq(ArticleLike::getArticleId, articleId)
+                .eq(ArticleLike::getUserId, userId));
+
+        if (rows == 0) {
+            return;
+        }
+
+        update(new LambdaUpdateWrapper<Article>()
+                .eq(Article::getId, articleId)
+                .gt(Article::getLikeCount, 0)
+                .setSql("like_count = like_count - 1"));
+
+        evictAfterCommit(() -> {
+            redisUtil.delete("article:detail:" + articleId);
+            redisUtil.increment("article:list:ver");
+        });
+    }
+
+    @Override
+    public boolean isLiked(Long articleId, Long userId) {
+        return articleLikeMapper.exists(new LambdaQueryWrapper<ArticleLike>()
+                .eq(ArticleLike::getArticleId, articleId)
+                .eq(ArticleLike::getUserId, userId));
+    }
+
 }

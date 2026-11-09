@@ -63,4 +63,27 @@ public class ArticleController {
         return Result.success(null);
     }
 
+    @Operation(summary = "点赞", description = "幂等：重复点赞返回成功但不重复计数")
+    @PostMapping("/{id}/like")
+    public Result<?> like(@PathVariable Long id, HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        articleService.like(id, userId);
+        return Result.success(null);
+    }
+
+    @Operation(summary = "取消点赞", description = "幂等：没点过也返回成功，计数不会变负")
+    @DeleteMapping("/{id}/like")
+    public Result<?> unlike(@PathVariable Long id, HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        articleService.unlike(id, userId);
+        return Result.success(null);
+    }
+
+    @Operation(summary = "是否已点赞", description = "返回当前登录用户对该文章的点赞状态，不走缓存")
+    @GetMapping("/{id}/like")
+    public Result<Boolean> isLiked(@PathVariable Long id, HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        return Result.success(articleService.isLiked(id, userId));
+    }
+
 }

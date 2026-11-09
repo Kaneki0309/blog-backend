@@ -3,6 +3,7 @@ package com.example.blog.service.impl;
 import com.example.blog.entity.Article;
 import com.example.blog.entity.ArticleTag;
 import com.example.blog.exception.BizException;
+import com.example.blog.mapper.ArticleLikeMapper;
 import com.example.blog.mapper.ArticleMapper;
 import com.example.blog.mapper.ArticleTagMapper;
 import com.example.blog.util.RedisUtil;
@@ -26,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -42,6 +44,9 @@ class ArticleServiceImplTest {
 
     @Mock
     private ArticleTagMapper articleTagMapper;
+
+    @Mock
+    private ArticleLikeMapper articleLikeMapper;
 
     @InjectMocks
     private ArticleServiceImpl articleService;
@@ -202,5 +207,68 @@ class ArticleServiceImplTest {
         verify(articleTagMapper, times(2)).insert(any(ArticleTag.class));
         verify(redisUtil).increment("article:list:ver");
         verify(redisUtil).delete("article:detail:8");
+    }
+
+    @Test
+    @DisplayName("点赞：文章不存在 -> 404 且不写明细")
+    void likeArticleNotFound() {
+        when(articleMapper.exists(any())).thenReturn(false);
+
+        assertThatThrownBy(() -> articleService.like(999999L, 1L))
+                .isInstanceOfSatisfying(BizException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(404));
+
+        verify(articleLikeMapper, never()).insertIgnore(anyLong(), anyLong());
+        verify(articleMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("点赞：首次 -> 写明细 + 计数 +1 + 缓存失效")
+    void likeFirstTimeIncrementsCount() {
+        when(articleMapper.exists(any())).thenReturn(true);
+        when(articleLikeMapper.insertIgnore(8L, 1L)).thenReturn(1);
+
+        articleService.like(8L, 1L);
+
+        verify(articleMapper).update(isNull(), any());
+        verify(redisUtil).delete("article:detail:8");
+        verify(redisUtil).increment("article:list:ver");
+    }
+
+    @Test
+    @DisplayName("点赞：重复点赞 -> 不加计数、不动缓存")
+    void likeDuplicateIsIdempotent() {
+        when(articleMapper.exists(any())).thenReturn(true);
+        when(articleLikeMapper.insertIgnore(8L, 1L)).thenReturn(0);
+
+        articleService.like(8L, 1L);
+
+        verify(articleMapper, never()).update(any(), any());
+        verify(redisUtil, never()).delete(anyString());
+        verify(redisUtil, never()).increment(anyString());
+    }
+
+    @Test
+    @DisplayName("取消点赞：点过 -> 删明细 + 计数 -1 + 缓存失效")
+    void unlikeFirstTimeDecrementsCount() {
+        when(articleLikeMapper.delete(any())).thenReturn(1);
+
+        articleService.unlike(8L, 1L);
+
+        verify(articleMapper).update(isNull(), any());
+        verify(redisUtil).delete("article:detail:8");
+        verify(redisUtil).increment("article:list:ver");
+    }
+
+    @Test
+    @DisplayName("取消点赞：没点过 -> 不减计数、不动缓存")
+    void unlikeNotLikedIsIdempotent() {
+        when(articleLikeMapper.delete(any())).thenReturn(0);
+
+        articleService.unlike(8L, 1L);
+
+        verify(articleMapper, never()).update(any(), any());
+        verify(redisUtil, never()).delete(anyString());
+        verify(redisUtil, never()).increment(anyString());
     }
 }

@@ -10,4 +10,8 @@ public interface ArticleService extends IService<Article> {
     Long createArticle(Article article, Long userId);
     Article updateArticle(Long id, Article article, Long userId);
     void deleteArticle(Long id, Long userId);
+    void like(Long articleId, Long userId);
+    void unlike(Long articleId, Long userId);
+    boolean isLiked(Long articleId, Long userId);
+
 }

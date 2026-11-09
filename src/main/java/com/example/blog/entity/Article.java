@@ -21,6 +21,7 @@ public class Article {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private Long categoryId;       // ↔ 列 category_id
+    private Integer likeCount;     // ↔ 列 like_count，冗余计数，避免每次 COUNT(*)
 
     @TableField(exist = false)     // 不是数据库列，仅用于接收前端传来的标签 id 列表
     private List<Long> tagIds;      // ↔ 多对多：标签 id 列表
@@ -42,6 +43,9 @@ public class Article {
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
     public Long getCategoryId() { return categoryId; }
     public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
+
+    public Integer getLikeCount() { return likeCount; }
+    public void setLikeCount(Integer likeCount) { this.likeCount = likeCount; }
 
     public List<Long> getTagIds() { return tagIds; }
     public void setTagIds(List<Long> tagIds) { this.tagIds = tagIds; }
